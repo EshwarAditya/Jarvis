@@ -1,71 +1,97 @@
-# JARVIS
+# JARVIS / TITAN — Personal AI Assistant
 
-A lightweight, modular personal AI assistant. **Phase 1** delivers a conversational assistant with
-a text chat UI and a foundation ready for voice input/output in the next phase.
+A voice-first, privacy-conscious personal AI assistant built with **FastAPI (Python)** and **React + TypeScript (Vite)**, featuring universal desktop computer-use, screen vision, persistent semantic memory, task/mission tracking, and an offline client-side privacy firewall targeting **SIH26171** (*"On-device Visual Perception for Light-weight Browser Agents"*).
 
-**Voice input**: push-to-talk via the browser's built-in Web Speech API (Chrome/Edge recommended) —
-the mic button transcribes speech into the normal message box and sends it through the exact same
-chat pipeline as typed text. No wake word, no background recording; mic access is requested only
-when you click the button. Browsers without speech recognition simply hide the button.
+> See **[FEATURES.md](FEATURES.md)** for the complete feature catalog, all 26 tools, natural-language commands, API reference, and known platform caveats.
 
-**Voice output**: assistant replies are spoken aloud via the browser's speech synthesis (toggle in
-the header, preference persisted). A Stop control appears while speaking; starting a new message
-always silences the previous one. The TTS engine sits behind a small interface
-(`frontend/src/lib/tts.ts`) so a local or higher-quality engine can replace it later. Text
-responses are always shown regardless of voice output state.
+## Highlights
+
+- **Dual-Mode Interface**:
+  - **Orb Mode**: Animated holographic energy orb visualizing assistant state (`idle`, `listening`, `thinking`, `speaking`, `error`), with hands-free **"Hey TITAN"** wake-word activation, voice **barge-in/interruption**, quick prompts, and live transcript.
+  - **Chat Mode**: Clean Markdown chat view with headings, lists, links, fenced code blocks with one-click copy, auto-scroll, and backend health status.
+- **Voice Input & Output**: Always-ready Web Speech API recognition (Chrome/Edge recommended) plus browser `SpeechSynthesis` TTS that strips Markdown/code blocks before speaking (persisted header toggle + Stop button).
+- **Visual Lens (Camera)**: Toggleable webcam panel to capture a frame in-memory and analyze it via `POST /api/v1/vision/analyze`.
+- **26 Registered Tools**: Desktop app launch/status, window list/focus/graceful close (with self-protection), folder opening, mouse & keyboard control, volume/brightness/device discovery, web navigation/search/SSRF-safe page fetching, calculator, current time, on-demand screen capture, UI element localization, visual clicking, and post-action verification.
+- **Memory, Workflows & Missions**: SQLite-backed semantic memory (`memory.db`) with deduplication and secret blocking, bounded task history (`task_history.db`, max 100 records), saved workflow patterns, persistent multi-session missions, and ephemeral multi-turn `TaskState`.
+- **Safety & Confirmations**: Strict allowlists, rate-limited input, dynamic HIGH-risk action confirmation (120s expiring `yes`/`no` gate), sensitive-query blocking, and secret redaction across vision, memory, and logs.
+- **On-Device Privacy Firewall (SIH26171 Phase 1)**: Zero-network client-side module (`frontend/src/lib/privacy/`) for PII/secret detection, Luhn-checked payment card detection, anonymized token replacement, and HTML5 Canvas blackout redaction. See [docs/PRIVACY_ARCHITECTURE.md](docs/PRIVACY_ARCHITECTURE.md).
+- **Resilient AI Routing**: OpenRouter provider with ordered model fallback, retry handling, daily free-quota detection, and timeout bounds.
 
 ## Architecture
 
 ```
 Frontend (React + TS + Vite)
+  ├── Orb Mode / Chat Mode / Visual Lens (Camera)
+  ├── Voice Pipeline ("Hey TITAN" wake word, barge-in, TTS)
+  └── Local Privacy Firewall (offline detection & Canvas redaction)
         │  HTTP JSON  (WebSocket-ready design)
         ▼
-Backend API (FastAPI)
+Backend API (FastAPI — /api/v1/*)
         ▼
-Agent Core            ← orchestration: prompt assembly, history trimming
-        ▼
-Model Router          ← picks provider + model (request override > env > config/models.json)
+AgentCore             ← intent resolution, confirmations, memory injection, bounded tool loop
+  ├── ConversationManager  ← in-memory sessions, ShortTermContext, TaskState
+  ├── MemoryManager        ← SQLite semantic memory, workflows, missions + TaskHistoryManager
+  ├── ConfirmationManager  ← 120s expiring HIGH-risk action gate
+  ├── ToolManager          ← schema validation, dynamic risk checks, 26 registered tools
+  ├── VisionManager        ← OpenRouter multimodal vision + 15s observation cache
+  └── ModelRouter          ← provider & model precedence + fallback routing
         ▼
 AI Provider           ← pluggable adapter (OpenRouter today; local/other cloud later)
 ```
 
 The frontend never talks to OpenRouter directly — the API key lives only inside the backend.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for layer details and extension points.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PRIVACY_ARCHITECTURE.md](docs/PRIVACY_ARCHITECTURE.md) for architectural details.
 
 ## Folder structure
 
 ```
-JARVIS/
-├── frontend/                  # React + TypeScript + Vite chat interface
-│   └── src/
-│       ├── components/        # MessageList, ChatInput
-│       ├── lib/api.ts         # Backend HTTP client
-│       ├── types/chat.ts      # Wire types (mirror of shared schema)
-│       ├── App.tsx            # Chat state + layout
-│       └── index.css          # Dark theme styles
+Jarvis/
+├── frontend/
+│   ├── src/
+│   │   ├── components/         # TitanOrb, AssistantStatusChip, CameraPanel, ChatInput,
+│   │   │                       # MessageList, MarkdownContent, ErrorBanner, icons
+│   │   ├── hooks/              # useVoiceInput, useSpeechRecognition, useSpeechOutput, useCamera
+│   │   ├── lib/
+│   │   │   ├── api.ts          # Backend HTTP client (/chat, /vision/analyze, /clear, /health)
+│   │   │   ├── tts.ts          # Swappable browser TTS engine
+│   │   │   └── privacy/        # SIH26171 Phase 1 offline privacy firewall + tests (A–O)
+│   │   ├── types/              # chat.ts, speech.d.ts
+│   │   ├── App.tsx             # Dual-mode Orb/Chat app state + layout
+│   │   └── index.css           # Futuristic dark theme styles
+│   ├── browser-extension/      # MV3 DOM perception TypeScript contracts
+│   ├── .env.example
+│   └── package.json
 ├── backend/
 │   ├── app/
-│   │   ├── api/routes/        # /health, /chat, /conversations route handlers
-│   │   ├── agent/             # AgentCore + ModelRouter
-│   │   ├── conversations/     # ConversationManager (session store, context windowing)
-│   │   ├── providers/         # AIProvider base, OpenRouter adapter, factory
-│   │   ├── models/schemas.py  # Pydantic request/response models
-│   │   ├── core/config.py     # Typed settings from .env
-│   │   └── main.py            # FastAPI app factory, CORS, lifespan
-│   ├── requirements.txt
-│   └── .venv/                 # created during install (git-ignored)
-├── shared/schemas/            # Language-neutral API contract (JSON Schema)
-├── config/models.json         # Default model + curated model catalog
-├── docs/ARCHITECTURE.md
-├── .env.example               # Backend env template
+│   │   ├── api/routes/         # /health, /chat, /conversations, /memory, /memories, /vision
+│   │   ├── agent/              # AgentCore, context-aware intent resolver, ModelRouter
+│   │   ├── conversations/      # ConversationManager, ShortTermContext, TaskState, WorkspaceSnapshot
+│   │   ├── memory/             # MemoryManager, TaskHistoryManager, WorkflowPatternManager, PersistentMissionManager
+│   │   ├── providers/          # AIProvider base, factory, OpenRouterProvider (with fallback)
+│   │   ├── vision/             # VisionProvider, VisionManager, OpenRouterVisionProvider, locate.py
+│   │   ├── tools/              # 26 tools + ToolRegistry, ToolManager, safety.py, confirmation.py, input_controller.py
+│   │   ├── models/schemas.py   # Pydantic request/response models
+│   │   ├── core/config.py      # Typed settings loaded from root .env
+│   │   ├── tests/              # Automated & real-runtime validation scripts
+│   │   └── main.py             # FastAPI app factory, CORS, lifespan & tool registration
+│   └── requirements.txt
+├── shared/schemas/             # Language-neutral API contract (chat.schema.json)
+├── config/models.json          # Default model + curated model catalog
+├── docs/
+│   ├── ARCHITECTURE.md
+│   └── PRIVACY_ARCHITECTURE.md
+├── FEATURES.md                 # Full feature list, 26 tools, commands & API reference
+├── idea.md                     # Original long-term vision notes
+├── .env.example                # Backend environment template
 └── README.md
 ```
 
 ## Prerequisites
 
-- Node.js 18+ (tested on 24.x)
-- Python 3.11+ (tested on 3.14.x)
+- **Node.js 18+** (privacy tests use `node --experimental-strip-types`)
+- **Python 3.11+**
 - An [OpenRouter](https://openrouter.ai) API key
+- **Windows** recommended for full native desktop automation; Chromium browser (Chrome/Edge) recommended for continuous voice recognition
 
 ## Installation
 
@@ -75,44 +101,54 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
+# optional native Windows extras (volume, brightness, device discovery, Pillow screenshot capture)
+# .\.venv\Scripts\python.exe -m pip install pycaw comtypes wmi pillow
+
 # configuration (project root)
+cd ..
 copy .env.example .env    # then set OPENROUTER_API_KEY (and optionally OPENROUTER_MODEL)
 
 # frontend
-cd ..\frontend
+cd frontend
 npm install
 ```
 
-## Development commands
+## Development & Test Commands
 
 | Command | Where | Purpose |
 | --- | --- | --- |
 | `.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000` | `backend/` | Run API with hot reload |
-| `npm run dev` | `frontend/` | Run chat UI at http://localhost:5173 |
+| `npm run dev` | `frontend/` | Run UI at `http://localhost:5173` |
 | `npm run typecheck` | `frontend/` | Strict TypeScript check |
 | `npm run build` | `frontend/` | Typecheck + production bundle (`dist/`) |
-| `npm run preview` | `frontend/` | Serve the production build |
+| `npm run preview` | `frontend/` | Serve production build |
+| `npm test` | `frontend/` | Run SIH26171 Phase 1 privacy firewall test suites (A–O) |
 
-Interactive API docs: http://localhost:8000/docs
+Interactive API docs: `http://localhost:8000/docs`
 
 ## Environment variables
 
-Backend reads a `.env` file at the project root (template: `.env.example`). Real environment
-variables take precedence.
+Backend reads `.env` at the project root (template: `.env.example`). Real environment variables take precedence.
 
 | Variable | Required | Default | Description |
 | --- | --- | --- | --- |
-| `OPENROUTER_API_KEY` | for chat | — | OpenRouter secret key. Never sent to the frontend. |
-| `OPENROUTER_MODEL` | no | `config/models.json` default | Model id used for every request |
+| `OPENROUTER_API_KEY` | for chat/vision | — | OpenRouter secret key. Never sent to the frontend. |
+| `OPENROUTER_MODEL` | no | `openrouter/free` (falls back to `config/models.json`) | Primary chat model id |
+| `OPENROUTER_VISION_MODEL` | no | `dots-studio/dots-3-note-preview:free` | Multimodal model id for screen/camera analysis |
+| `OPENROUTER_FALLBACK_MODELS` | no | `""` | Comma-separated fallback models tried on retryable errors |
+| `OPENROUTER_MAX_MODEL_ATTEMPTS` | no | `3` | Max model attempts per request |
 | `AI_PROVIDER` | no | `openrouter` | Provider switch for the Model Router |
 | `OPENROUTER_BASE_URL` | no | `https://openrouter.ai/api/v1` | Upstream endpoint |
-| `SYSTEM_PROMPT` | no | JARVIS persona | Prepended as the system message |
-| `CORS_ORIGINS` | no | localhost:5173 pair | Comma-separated allowed origins |
-| `REQUEST_TIMEOUT_SECONDS` | no | `60` | Upstream call timeout |
+| `SYSTEM_PROMPT` | no | TITAN persona | Prepended as the system instruction |
+| `CORS_ORIGINS` | no | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed origins |
+| `REQUEST_TIMEOUT_SECONDS` | no | `60` | Upstream call timeout (overall capped at 35s) |
+| `MAX_HISTORY_MESSAGES` | no | `20` | Legacy history cap setting |
 | `MAX_CONTEXT_MESSAGES` | no | `40` | Max conversation turns sent to the model |
-| `MAX_CONTEXT_CHARACTERS` | no | `24000` | Character budget for model context (oldest turns dropped, never summarized) |
-| `MAX_STORED_CONVERSATIONS` | no | `100` | Session store capacity (LRU eviction) |
+| `MAX_CONTEXT_CHARACTERS` | no | `24000` | Character budget for model context |
+| `MAX_STORED_CONVERSATIONS` | no | `100` | In-memory session store capacity (LRU eviction) |
 | `MAX_STORED_MESSAGES_PER_CONVERSATION` | no | `200` | Stored turns per session |
+| `MAX_TOOL_CALLS_PER_REQUEST` | no | `5` | Max tool executions per turn (max 3 loop iterations) |
+| `CONFIRMATION_EXPIRES_SECONDS` | no | `120` | TTL for pending HIGH-risk action confirmations |
 
 Frontend (optional `frontend/.env`, template: `frontend/.env.example`):
 
@@ -120,28 +156,21 @@ Frontend (optional `frontend/.env`, template: `frontend/.env.example`):
 | --- | --- | --- |
 | `VITE_API_BASE_URL` | `http://localhost:8000` | Backend base URL |
 
-## How frontend and backend communicate
+## API Overview
 
-- Plain HTTP + JSON. Conversations are **session-based**: the backend owns message history in
-  memory per `conversation_id`.
-- The client sends `POST /api/v1/chat`:
-  `{ "message": "...", "conversation_id": null }` — omit/null id starts a new session.
-- The backend replies with `ChatResponse`:
-  `{ "reply": "...", "model": "...", "provider": "openrouter", "conversation_id": "...", "created_at": "ISO-8601" }`
-  — the client echoes `conversation_id` back on every following message.
-- "New Chat" calls `POST /api/v1/conversations/{id}/clear` and resets local state; a cleared
-  session keeps no memory of prior turns.
-- Errors use FastAPI's envelope: `{ "detail": "human readable reason" }`
-  (422 validation · 502 upstream/provider failure · 503 provider not configured).
-- The UI pings `GET /api/v1/health` on load to show the online/offline indicator.
-- CORS is enabled by the backend for the local dev origin only.
-- The canonical contract is `shared/schemas/chat.schema.json`; it is mirrored by
-  `backend/app/models/schemas.py` and `frontend/src/types/chat.ts`.
+- `GET /api/v1/health` — Backend health and default model check
+- `POST /api/v1/chat` — Conversational AI + tool orchestration (`message`, optional `conversation_id`, optional `model`)
+- `POST /api/v1/conversations/{conversation_id}/clear` — Reset in-memory session context
+- `POST /api/v1/memory`, `GET /api/v1/memories`, `GET /api/v1/memories/search`, `GET/PUT/DELETE /api/v1/memory/{id}`, `DELETE /api/v1/memories` — Persistent semantic memory CRUD & search
+- `POST /api/v1/vision/analyze` — Base64 screenshot/camera frame analysis
 
-The backend is structured so WebSocket streaming can be added later without touching Agent Core
-(see docs/ARCHITECTURE.md → Extension points).
+Errors use FastAPI's `{ "detail": "..." }` envelope (`422` validation · `429` rate limit · `502` upstream failure · `503` provider not configured · `504` timeout). Local SQLite databases (`backend/app/memory/*.db`) and `.env` are git-ignored so personal data and secrets are never committed.
 
-## Roadmap
+## Roadmap (SIH26171)
 
-- Phase 2: voice input/output (mic capture, STT/TTS) on top of this foundation
-- Later: browser automation, device control, vision — plugged into Agent Core as capability modules
+- **Next**: MV3 browser extension content scripts for live DOM/form bounding-box perception
+- **Next**: Local OCR (WebAssembly/Tesseract) and on-device vision inference (ONNX Runtime Web / WebGPU)
+- **Next**: Sanitized payload protocol connecting the privacy firewall to `AgentCore` + in-browser DOM execution
+- **Later**: Streaming / WebSocket responses (`/api/v1/ws`) and additional LLM providers (Ollama, llama.cpp, etc.)
+
+See [FEATURES.md](FEATURES.md#12-implemented-vs-planned-roadmap) for the full implemented vs. planned breakdown.

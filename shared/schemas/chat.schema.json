@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://titan.local/schemas/chat.v1.json",
+  "title": "TITAN Chat API contract v1",
+  "description": "Canonical wire contract mirrored by backend Pydantic models (backend/app/models/schemas.py) and frontend TypeScript types (frontend/src/types/chat.ts). Conversations are session-based: the server owns message history per conversation_id.",
+  "endpoints": {
+    "chat": "POST /api/v1/chat",
+    "health": "GET /api/v1/health",
+    "clear_conversation": "POST /api/v1/conversations/{conversation_id}/clear"
+  },
+  "$defs": {
+    "Role": {
+      "type": "string",
+      "enum": ["system", "user", "assistant"]
+    },
+    "ChatRequest": {
+      "type": "object",
+      "required": ["message"],
+      "properties": {
+        "message": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "conversation_id": { "type": ["string", "null"], "maxLength": 128 },
+        "model": { "type": ["string", "null"] }
+      }
+    },
+    "ChatResponse": {
+      "type": "object",
+      "required": ["reply", "model", "provider", "conversation_id", "created_at"],
+      "properties": {
+        "reply": { "type": "string" },
+        "model": { "type": "string" },
+        "provider": { "type": "string" },
+        "conversation_id": { "type": "string" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ClearConversationResponse": {
+      "type": "object",
+      "required": ["cleared", "conversation_id"],
+      "properties": {
+        "cleared": { "const": true },
+        "conversation_id": { "type": "string" }
+      }
+    },
+    "HealthResponse": {
+      "type": "object",
+      "required": ["status", "service", "version", "timestamp"],
+      "properties": {
+        "status": { "const": "ok" },
+        "service": { "type": "string" },
+        "version": { "type": "string" },
+        "default_model": { "type": ["string", "null"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    },
+    "ErrorEnvelope": {
+      "type": "object",
+      "required": ["detail"],
+      "properties": {
+        "detail": { "type": "string" }
+      }
+    }
+  }
+}
