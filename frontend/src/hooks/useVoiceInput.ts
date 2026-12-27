@@ -11,8 +11,8 @@ interface UseVoiceInputOptions {
   commandGraceSeconds?: number;
 }
 
-export const WAKE_PHRASE_REGEX = /^\s*hey[,\s.]+titan\b[,\s.]*/i;
-const INTERRUPT_PHRASE_REGEX = /^\s*(?:stop\s+talking|stop|be\s+quiet|quiet|wait|hold\s+on|pause|that's\s+enough)\b[,\s.]*/i;
+export const WAKE_PHRASE_REGEX = /^\s*(?:hey|hi|ok|okay|yo)[,\s.]+(?:titan|jarvis)\b[,\s.]*/i;
+const INTERRUPT_PHRASE_REGEX = /^\s*(?:stop\s+talking|stop\s+speaking|stop|be\s+quiet|quiet|silence|wait|hold\s+on|pause|cancel|never\s+mind|that's\s+enough)\b[,\s.]*/i;
 
 /**
  * High-Level Voice Input Hook implementing Phase 7K.3:
@@ -31,7 +31,7 @@ export function useVoiceInput({
   onDiscard,
   onInterrupt,
   isSpeaking = false,
-  commandGraceSeconds = 2.0,
+  commandGraceSeconds = 4.0,
 }: UseVoiceInputOptions) {
   const speech = useSpeechRecognition();
   const [voiceState, setVoiceState] = useState<VoiceState>("ready");

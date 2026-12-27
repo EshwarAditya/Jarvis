@@ -172,7 +172,10 @@ class TestAnalyzeScreenTool:
 # ==============================================================================
 
 class TestVisionApiEndpoint:
-    def test_vision_endpoint_unavailable_provider(self):
+    def test_vision_endpoint_unavailable_provider(self, monkeypatch):
+        # Ensure lifespan does not configure a live OpenRouterVisionProvider from local .env
+        mock_settings = get_settings().model_copy(update={"openrouter_api_key": None})
+        monkeypatch.setattr("app.main.get_settings", lambda: mock_settings)
         app = create_app()
         with TestClient(app) as client:
             resp = client.post("/api/v1/vision/analyze", json={"image_data": SAMPLE_PNG_B64})
@@ -181,7 +184,10 @@ class TestVisionApiEndpoint:
             assert data["success"] is False
             assert "unavailable" in data["error"].lower()
 
-    def test_vision_endpoint_success(self):
+    def test_vision_endpoint_success(self, monkeypatch):
+        # Prevent lifespan from overwriting the mock vision provider using local .env
+        mock_settings = get_settings().model_copy(update={"openrouter_api_key": None})
+        monkeypatch.setattr("app.main.get_settings", lambda: mock_settings)
         mock_provider = MockVisionProvider(
             VisionResult(
                 success=True,
@@ -203,7 +209,9 @@ class TestVisionApiEndpoint:
             assert data["summary"] == "Terminal window with logs."
             assert data["extracted_text"] == ["INFO: Server started"]
 
-    def test_vision_endpoint_malformed_image(self):
+    def test_vision_endpoint_malformed_image(self, monkeypatch):
+        mock_settings = get_settings().model_copy(update={"openrouter_api_key": None})
+        monkeypatch.setattr("app.main.get_settings", lambda: mock_settings)
         app = create_app()
         with TestClient(app) as client:
             resp = client.post("/api/v1/vision/analyze", json={"image_data": "invalid!!!"})

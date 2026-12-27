@@ -34,6 +34,26 @@ APP_ALLOWLIST: Dict[str, List[str]] = {
     "terminal": ["wt", "cmd", "gnome-terminal", "konsole", "xterm"],
     "windows terminal": ["wt", "cmd"],
     "console": ["wt", "cmd", "gnome-terminal", "konsole"],
+    "vscode": ["code"],
+    "vs code": ["code"],
+    "code": ["code"],
+    "spotify": ["spotify"],
+    "discord": ["discord"],
+    "whatsapp": ["whatsapp"],
+    "telegram": ["telegram"],
+    "slack": ["slack"],
+    "zoom": ["zoom"],
+    "teams": ["ms-teams", "teams"],
+    "notion": ["notion"],
+    "vlc": ["vlc"],
+    "obs": ["obs64", "obs"],
+    "steam": ["steam"],
+    "brave": ["brave"],
+    "opera": ["opera"],
+    "word": ["winword"],
+    "excel": ["excel"],
+    "powerpoint": ["powerpnt"],
+    "outlook": ["outlook"],
 }
 
 
@@ -148,6 +168,27 @@ def _resolve_windows_command(normalized: str) -> List[str]:
                 resolved.append(w)
             if b_name not in resolved:
                 resolved.append(b_name)
+    elif normalized in APP_ALLOWLIST:
+        for exe in APP_ALLOWLIST[normalized]:
+            w = shutil.which(exe) or shutil.which(f"{exe}.exe")
+            if w and w not in resolved:
+                resolved.append(w)
+            # Check Windows App Paths registry for installed apps (Word, Excel, VS Code, etc.)
+            try:
+                import winreg
+                for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+                    for suffix in (exe, f"{exe}.exe"):
+                        try:
+                            with winreg.OpenKey(hive, rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{suffix}") as k:
+                                val, _ = winreg.QueryValueEx(k, None)
+                                if val and val not in resolved:
+                                    resolved.append(str(val))
+                        except OSError:
+                            pass
+            except Exception:
+                pass
+            if exe not in resolved:
+                resolved.append(exe)
     return resolved
 
 

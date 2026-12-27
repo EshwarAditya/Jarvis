@@ -45,6 +45,7 @@ async def lifespan(app: FastAPI):
                 model=getattr(settings, "openrouter_vision_model", "google/gemini-2.0-flash-exp:free"),
                 base_url=settings.openrouter_base_url,
                 timeout=settings.request_timeout_seconds,
+                fallback_models=getattr(settings, "openrouter_fallback_model_list", None),
             )
             set_vision_provider(vision_provider)
             logger.info("Configured active vision provider: %s", vision_provider.name)
@@ -87,6 +88,17 @@ async def lifespan(app: FastAPI):
     from app.tools.volume_control import VolumeControlTool
     from app.tools.brightness_control import BrightnessControlTool
     from app.tools.device_discovery import DeviceDiscoveryTool
+    from app.tools.media_control import MediaControlTool
+    from app.tools.window_control import WindowControlTool
+    from app.tools.system_info import SystemInfoTool
+    from app.tools.clipboard_tool import ClipboardTool
+    from app.tools.file_tools import (
+        ListFilesTool,
+        OpenFileTool,
+        ReadTextFileTool,
+        WriteTextFileTool,
+        SearchFilesTool,
+    )
 
     tool_registry.register(CalculatorTool)
     tool_registry.register(TimeTool)
@@ -96,10 +108,19 @@ async def lifespan(app: FastAPI):
     tool_registry.register(ListWindowsTool)
     tool_registry.register(FocusWindowTool)
     tool_registry.register(CloseWindowTool)
+    tool_registry.register(WindowControlTool)
     tool_registry.register(VolumeControlTool)
+    tool_registry.register(MediaControlTool)
     tool_registry.register(BrightnessControlTool)
     tool_registry.register(DeviceDiscoveryTool)
+    tool_registry.register(SystemInfoTool)
+    tool_registry.register(ClipboardTool)
     tool_registry.register(OpenFolderTool)
+    tool_registry.register(ListFilesTool)
+    tool_registry.register(OpenFileTool)
+    tool_registry.register(ReadTextFileTool)
+    tool_registry.register(WriteTextFileTool)
+    tool_registry.register(SearchFilesTool)
     tool_registry.register(MouseMoveTool)
     tool_registry.register(MouseClickTool)
     tool_registry.register(MouseDragTool)

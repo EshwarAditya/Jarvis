@@ -118,4 +118,12 @@ def evaluate_action_risk(tool_name: str, args: Dict[str, Any]) -> Tuple[bool, Op
             prompt = f"Closing {target} may terminate running system processes. Do you want to close it?"
             return True, f"Closing system window '{target}'", prompt
 
+    # 5. Overwriting an existing local file requires explicit confirmation
+    elif tool_name == "write_text_file":
+        from pathlib import Path
+        raw_path = str(args.get("path", "")).strip()
+        if raw_path and Path(raw_path).expanduser().exists():
+            prompt = f"The file '{raw_path}' already exists. Do you want me to overwrite it?"
+            return True, f"Overwriting existing file '{raw_path}'", prompt
+
     return False, None, None

@@ -405,6 +405,76 @@ def _format_single_tool_natural(tool: str, success: bool, data: Any, error: Opti
         else:
             return "I'm unable to capture or analyze the screen right now."
 
+    elif t == "media_control":
+        action = str(data.get("action", "")).replace("_", " ").strip()
+        if success:
+            return f"Media action: {action}." if action else "Media control sent."
+        return "I couldn't control media playback."
+
+    elif t == "window_control":
+        action = str(data.get("action", "")).replace("_", " ").strip()
+        target = str(data.get("target", "")).strip()
+        if success:
+            if action == "show desktop":
+                return "Showing the desktop."
+            return f"Done — {action} {target}." if target else f"Window {action} complete."
+        return str(error) if error else "I couldn't update that window."
+
+    elif t == "system_info":
+        if success and isinstance(data, dict):
+            parts = []
+            if data.get("os"):
+                parts.append(f"running {data['os']}")
+            batt = data.get("battery")
+            if isinstance(batt, dict) and batt.get("available"):
+                state = "charging" if batt.get("charging") else "on battery"
+                parts.append(f"battery at {batt.get('percent')}% ({state})")
+            if data.get("screen_width") and data.get("screen_height"):
+                parts.append(f"screen {data['screen_width']}x{data['screen_height']}")
+            if data.get("active_window"):
+                parts.append(f"active window {data['active_window']}")
+            return "System status: " + ", ".join(parts) + "." if parts else "Retrieved system status."
+        return "I couldn't retrieve system status."
+
+    elif t == "clipboard":
+        if success and isinstance(data, dict):
+            if data.get("action") == "write":
+                return "Copied to the clipboard."
+            text = str(data.get("text", "")).strip()
+            return f"Clipboard contains: {text[:300]}" if text else "The clipboard is empty."
+        return str(error) if error else "Clipboard operation failed."
+
+    elif t == "list_files":
+        if success and isinstance(data, dict):
+            entries = data.get("entries", [])
+            names = [e.get("name", "") for e in entries[:10] if e.get("name")]
+            directory = data.get("directory", "the folder")
+            return f"In {directory}: {', '.join(names)}." if names else f"{directory} is empty."
+        return str(error) if error else "I couldn't list that folder."
+
+    elif t == "open_file":
+        if success and isinstance(data, dict):
+            return f"Opened {data.get('path', 'the file')}."
+        return str(error) if error else "I couldn't open that file."
+
+    elif t == "read_text_file":
+        if success and isinstance(data, dict):
+            content = str(data.get("content", "")).strip()
+            return content[:400] if content else "The file is empty."
+        return str(error) if error else "I couldn't read that file."
+
+    elif t == "write_text_file":
+        if success and isinstance(data, dict):
+            return f"Saved {data.get('path', 'the file')}."
+        return str(error) if error else "I couldn't write that file."
+
+    elif t == "search_files":
+        if success and isinstance(data, dict):
+            matches = data.get("matches", [])
+            names = [m.get("name", "") for m in matches[:8] if m.get("name")]
+            return f"Found {len(matches)} match(es): {', '.join(names)}." if names else "No matching files found."
+        return str(error) if error else "File search failed."
+
     elif t == "locate_element":
         target = data.get("target") or "target"
         if success:

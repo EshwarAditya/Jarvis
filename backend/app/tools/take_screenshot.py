@@ -14,12 +14,48 @@ logger = logging.getLogger("titan.tools.take_screenshot")
 
 
 def _get_active_window_info() -> tuple[Optional[str], list[str]]:
-    """Retrieve foreground window title and list of running window titles safely."""
+    """Retrieve true foreground window title and visible window titles quickly via Win32."""
     system = platform.system().lower()
     active_title = None
     visible_windows: list[str] = []
 
     if system == "windows":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            user32 = ctypes.windll.user32
+            fg_hwnd = user32.GetForegroundWindow()
+            if fg_hwnd:
+                n = user32.GetWindowTextLengthW(fg_hwnd)
+                if n > 0:
+                    buf = ctypes.create_unicode_buffer(n + 1)
+                    user32.GetWindowTextW(fg_hwnd, buf, n + 1)
+                    title = buf.value.strip()
+                    if title:
+                        active_title = title
+
+            enum_proc_t = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+
+            def _cb(hwnd, _lparam):
+                if user32.IsWindowVisible(hwnd):
+                    length = user32.GetWindowTextLengthW(hwnd)
+                    if length > 0:
+                        b = ctypes.create_unicode_buffer(length + 1)
+                        user32.GetWindowTextW(hwnd, b, length + 1)
+                        t = b.value.strip()
+                        if t and t not in visible_windows:
+                            visible_windows.append(t)
+                return True
+
+            user32.EnumWindows(enum_proc_t(_cb), 0)
+            if not active_title and visible_windows:
+                active_title = visible_windows[0]
+            if active_title or visible_windows:
+                return active_title, visible_windows
+        except Exception:
+            pass
+
         try:
             out = subprocess.check_output(
                 ["tasklist", "/v", "/fo", "csv"],
@@ -82,7 +118,7 @@ def _capture_screen_base64() -> tuple[bool, str, int, int, Optional[str]]:
                 "$graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size); "
                 "$ms = New-Object System.IO.MemoryStream; "
                 "$bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); "
-                "[System.Convert]::ToBase64String($ms.ToArray());"
+                "Write-Output ($bounds.Width.ToString() + 'x' + $bounds.Height.ToString() + '|' + [System.Convert]::ToBase64String($ms.ToArray()));"
             )
             out = subprocess.check_output(
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command", ps_script],
@@ -91,9 +127,17 @@ def _capture_screen_base64() -> tuple[bool, str, int, int, Optional[str]]:
                 stderr=subprocess.DEVNULL,
                 timeout=8.0,
             )
-            b64_str = out.strip()
-            if b64_str:
-                return True, b64_str, width, height, None
+            raw_out = out.strip()
+            if raw_out:
+                if "|" in raw_out:
+                    dims, b64_str = raw_out.split("|", 1)
+                    if "x" in dims:
+                        dw, dh = dims.split("x", 1)
+                        width, height = int(dw), int(dh)
+                else:
+                    b64_str = raw_out
+                if b64_str:
+                    return True, b64_str, width, height, None
         except Exception as exc:
             logger.warning("Windows screen capture fallback failed: %s", exc)
 

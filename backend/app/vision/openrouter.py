@@ -41,9 +41,11 @@ class OpenRouterVisionProvider(VisionProvider):
         model: str = "dots-studio/dots-3-note-preview:free",
         base_url: str = "https://openrouter.ai/api/v1",
         timeout: float = 35.0,
+        fallback_models: Optional[List[str]] = None,
     ):
         self._api_key = api_key
         self._model = model
+        self._fallback_models: List[str] = list(fallback_models or [])
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
         self._client: Optional[httpx.AsyncClient] = None
@@ -81,34 +83,52 @@ class OpenRouterVisionProvider(VisionProvider):
             },
         ]
 
-        payload = {
-            "model": self._model,
-            "messages": messages,
-            "temperature": 0.1,
-        }
+        attempts: List[str] = []
+        for m in [self._model, *self._fallback_models]:
+            cleaned = (m or "").strip()
+            if cleaned and cleaned not in attempts:
+                attempts.append(cleaned)
 
-        try:
-            client = self._get_client()
-            resp = await client.post("/chat/completions", json=payload)
-            if resp.status_code != 200:
-                logger.warning("OpenRouter vision API returned HTTP %s: %s", resp.status_code, resp.text)
-                return VisionResult(
-                    success=False,
-                    error=f"Vision provider returned error status {resp.status_code}.",
-                )
+        last_error = "Vision analysis failed."
+        client = self._get_client()
+        for attempt_model in attempts:
+            payload = {
+                "model": attempt_model,
+                "messages": messages,
+                "temperature": 0.1,
+            }
+            try:
+                resp = await client.post("/chat/completions", json=payload)
+                if resp.status_code == 401:
+                    logger.warning("OpenRouter vision API returned HTTP 401 (invalid API key).")
+                    return VisionResult(
+                        success=False,
+                        error="Vision provider rejected the API key (HTTP 401). Update OPENROUTER_API_KEY in .env.",
+                    )
+                if resp.status_code in (404, 408, 429, 500, 502, 503, 504):
+                    logger.warning("OpenRouter vision model %s returned HTTP %s; trying fallback if available.", attempt_model, resp.status_code)
+                    last_error = f"Vision provider returned error status {resp.status_code}."
+                    continue
+                if resp.status_code != 200:
+                    logger.warning("OpenRouter vision API returned HTTP %s: %s", resp.status_code, resp.text)
+                    return VisionResult(
+                        success=False,
+                        error=f"Vision provider returned error status {resp.status_code}.",
+                    )
 
-            data = resp.json()
-            choices = data.get("choices", [])
-            if not choices:
-                return VisionResult(success=False, error="Vision provider returned empty choices.")
+                data = resp.json()
+                choices = data.get("choices", [])
+                if not choices:
+                    last_error = "Vision provider returned empty choices."
+                    continue
 
-            content = choices[0].get("message", {}).get("content", "").strip()
-            # Parse JSON from response content
-            parsed = self._parse_vision_json(content)
-            return parsed
-        except Exception as exc:
-            logger.warning("OpenRouter vision analysis failed: %s", exc)
-            return VisionResult(success=False, error="Vision analysis failed.")
+                content = choices[0].get("message", {}).get("content", "").strip()
+                return self._parse_vision_json(content)
+            except Exception as exc:
+                logger.warning("OpenRouter vision model %s failed: %s", attempt_model, exc)
+                last_error = "Vision analysis failed."
+
+        return VisionResult(success=False, error=last_error)
 
     def _parse_vision_json(self, content: str) -> VisionResult:
         # Strip markdown fences if present

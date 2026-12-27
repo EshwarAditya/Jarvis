@@ -252,7 +252,7 @@ class WindowsCtypesInputBackend(InputBackend):
     def hotkey(self, keys: list[str]) -> bool:
         if not keys:
             return False
-        vks = [SAFE_KEYS_VK.get(k.lower().strip()) for k in keys]
+        vks = [HOTKEY_KEYS_VK.get(k.lower().strip()) for k in keys]
         if any(v is None for v in vks):
             return False
 

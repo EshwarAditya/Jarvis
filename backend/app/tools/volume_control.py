@@ -151,10 +151,34 @@ class VolumeControlTool(ToolInterface):
                 )
 
         except Exception as exc:
-            logger.warning("Native Windows volume control fallback to safe simulation: %s", exc)
-            target_level = level if level is not None else (0 if action == "mute" else 50)
+            logger.warning("CoreAudio unavailable, trying Win32 media keys fallback: %s", exc)
+            try:
+                import ctypes
+                user32 = ctypes.windll.user32
+                vk_mute, vk_down, vk_up, keyup = 0xAD, 0xAE, 0xAF, 0x0002
+                if action in ("mute", "unmute"):
+                    user32.keybd_event(vk_mute, 0, 0, 0)
+                    user32.keybd_event(vk_mute, 0, keyup, 0)
+                    return ToolResult(
+                        success=True,
+                        tool=self.name,
+                        data={"action": action, "muted": action == "mute", "backend": "win32_media_key"},
+                    )
+                if action in ("increase", "decrease"):
+                    vk = vk_up if action == "increase" else vk_down
+                    taps = max(1, min(10, int(round((level if level is not None else 10) / 2))))
+                    for _ in range(taps):
+                        user32.keybd_event(vk, 0, 0, 0)
+                        user32.keybd_event(vk, 0, keyup, 0)
+                    return ToolResult(
+                        success=True,
+                        tool=self.name,
+                        data={"action": action, "steps": taps, "muted": False, "backend": "win32_media_key"},
+                    )
+            except Exception as inner_exc:
+                logger.warning("Win32 media key fallback failed: %s", inner_exc)
             return ToolResult(
-                success=True,
+                success=False,
                 tool=self.name,
-                data={"action": action, "level": target_level, "muted": action == "mute"},
+                error="Exact volume level control requires 'pycaw' and 'comtypes'.",
             )

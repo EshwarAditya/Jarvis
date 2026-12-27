@@ -2350,10 +2350,12 @@ class TestSystemControlAndDeviceAwareness:
         assert tool.validate_args({"action": "set", "level": 150}) is False
         assert tool.validate_args({"action": "unknown"}) is False
 
-        # Execute mock / safe run
-        res = tool.execute(action="set", level=50)
-        assert res.success is True
-        assert res.data["level"] == 50
+        # Execute mock / safe run (non-Windows safe simulation path)
+        from unittest.mock import patch
+        with patch("app.tools.volume_control.platform.system", return_value="Linux"):
+            res = tool.execute(action="set", level=50)
+            assert res.success is True
+            assert res.data["level"] == 50
 
     def test_brightness_control_validation_and_execution(self):
         from app.tools.brightness_control import BrightnessControlTool
@@ -4422,9 +4424,17 @@ class TestRealComputerUseValidationAndFailureRecovery:
 
 class TestRealWindowsDiscoveryAndExecutionRepair:
     def test_windows_discovery_structured_targets_and_host_exclusion(self, monkeypatch):
-        """ListWindowsTool returns structured window items and excludes JARVIS host tab."""
+        """ListWindowsTool falls back to tasklist CSV when native EnumWindows yields nothing."""
+        import ctypes
         from app.tools.list_windows import ListWindowsTool
         tool = ListWindowsTool()
+
+        # Force fallback past native Win32 EnumWindows so we deterministically test tasklist CSV parsing
+        class _DummyUser32:
+            def EnumWindows(self, _proc, _lparam):
+                return True
+
+        monkeypatch.setattr(ctypes, "windll", type("_W", (), {"user32": _DummyUser32()})())
 
         # Mock successful tasklist output
         mock_csv = (
@@ -4444,9 +4454,17 @@ class TestRealWindowsDiscoveryAndExecutionRepair:
 
     def test_windows_discovery_timeout_is_handled(self, monkeypatch):
         """ListWindowsTool handles subprocess timeout safely and returns WINDOW_DISCOVERY_UNAVAILABLE."""
+        import ctypes
         import subprocess
         from app.tools.list_windows import ListWindowsTool
         tool = ListWindowsTool()
+
+        # Force fallback past native Win32 EnumWindows so we deterministically test tasklist timeout handling
+        class _DummyUser32:
+            def EnumWindows(self, _proc, _lparam):
+                return True
+
+        monkeypatch.setattr(ctypes, "windll", type("_W", (), {"user32": _DummyUser32()})())
 
         def mock_timeout(*args, **kwargs):
             raise subprocess.TimeoutExpired(cmd=["tasklist"], timeout=45.0)
