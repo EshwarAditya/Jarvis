@@ -475,6 +475,38 @@ def _format_single_tool_natural(tool: str, success: bool, data: Any, error: Opti
             return f"Found {len(matches)} match(es): {', '.join(names)}." if names else "No matching files found."
         return str(error) if error else "File search failed."
 
+    elif t == "browser_control":
+        action = str(data.get("action", "")).replace("_", " ").strip()
+        if success:
+            if action == "list tabs":
+                tabs = data.get("tabs", [])
+                titles = [tb.get("title", "") for tb in tabs[:6] if tb.get("title")]
+                return f"Open browser tabs ({len(tabs)}): {', '.join(titles)}." if titles else "No open browser tabs found."
+            if data.get("url"):
+                return f"Opened {data['url']} in a new browser tab."
+            return f"Browser action complete: {action}."
+        return str(error) if error else "Browser control failed."
+
+    elif t == "read_browser_screen":
+        if success and isinstance(data, dict):
+            return str(data.get("summary") or "Analyzed the browser screen.")
+        return str(error) if error else "I couldn't read the browser screen."
+
+    elif t == "automation_workflow":
+        if success and isinstance(data, dict):
+            if "workflows" in data:
+                names = [w.get("name", "") for w in data.get("workflows", []) if w.get("name")]
+                return f"Saved workflows: {', '.join(names)}." if names else "No saved workflows yet."
+            if data.get("saved"):
+                wf = data.get("workflow") or {}
+                return f"Saved automation workflow '{wf.get('name', '')}'."
+            if data.get("deleted"):
+                return f"Deleted workflow '{data.get('name', '')}'."
+            done = data.get("completed_steps", 0)
+            total = data.get("total_steps", 0)
+            return f"Workflow finished: {done}/{total} steps succeeded."
+        return str(error) if error else "Automation workflow failed."
+
     elif t == "locate_element":
         target = data.get("target") or "target"
         if success:

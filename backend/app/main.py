@@ -99,11 +99,17 @@ async def lifespan(app: FastAPI):
         WriteTextFileTool,
         SearchFilesTool,
     )
+    from app.tools.browser_control import BrowserControlTool
+    from app.tools.read_browser_screen import ReadBrowserScreenTool
+    from app.tools.automation_workflow import AutomationWorkflowTool
 
     tool_registry.register(CalculatorTool)
     tool_registry.register(TimeTool)
     tool_registry.register(OpenUrlTool)
     tool_registry.register(SearchWebTool)
+    tool_registry.register(BrowserControlTool)
+    tool_registry.register(ReadBrowserScreenTool)
+    tool_registry.register(AutomationWorkflowTool)
     tool_registry.register(OpenApplicationTool)
     tool_registry.register(ListWindowsTool)
     tool_registry.register(FocusWindowTool)
