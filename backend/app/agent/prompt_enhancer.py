@@ -20,6 +20,16 @@ _WORK_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "Verify the recipient/chat before sending; use confirmation before irreversible send actions.",
     ),
     (
+        "vision_read",
+        re.compile(r"\b(what(?:'s|\s+is)\s+on\s+(?:my\s+)?(?:\w+\s+)?screen|read\s+(?:what(?:'s|\s+is)\s+on|this|my|the)|explain\s+this|summarize\s+this|look\s+at|analyze\s+screen|see\s+on\s+screen)\b", re.I),
+        "Use take_screenshot or read_browser_screen to answer accurately and suggest practical next steps.",
+    ),
+    (
+        "rpa_workflow",
+        re.compile(r"\b(workflow|automate|automation|sequence|routine|every\s+day|repeat|macro)\b", re.I),
+        "Prefer automation_workflow to save, preview (dry_run), or execute multi-step sequences cleanly.",
+    ),
+    (
         "browser",
         re.compile(r"\b(chrome|edge|brave|firefox|browser|tab|url|website|webpage|youtube|google|github|reddit|search)\b", re.I),
         "Prefer browser_control / open_url / search_web / fetch_web_page or read_browser_screen as appropriate.",
@@ -30,19 +40,9 @@ _WORK_PATTERNS: tuple[tuple[str, re.Pattern[str], str], ...] = (
         "Prefer list_files, search_files, read_text_file, open_file, write_text_file, or open_folder tools.",
     ),
     (
-        "rpa_workflow",
-        re.compile(r"\b(workflow|automate|automation|sequence|routine|every\s+day|repeat|macro)\b", re.I),
-        "Prefer automation_workflow to save, preview (dry_run), or execute multi-step sequences cleanly.",
-    ),
-    (
         "media_system",
         re.compile(r"\b(volume|mute|unmute|louder|quieter|brightness|dim|play|pause|next\s+song|previous\s+song|music|battery|system\s+info|minimize|maximize|show\s+desktop)\b", re.I),
         "Prefer direct media_control, volume_control, brightness_control, window_control, or system_info tools.",
-    ),
-    (
-        "vision_read",
-        re.compile(r"\b(what(?:'s|\s+is)\s+on\s+(?:my\s+)?screen|read\s+(?:this|my|the)|explain\s+this|summarize\s+this|look\s+at|analyze\s+screen|see\s+on\s+screen)\b", re.I),
-        "Use take_screenshot or read_browser_screen to answer accurately and suggest practical next steps.",
     ),
     (
         "app_launch",

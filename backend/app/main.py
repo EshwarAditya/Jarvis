@@ -10,6 +10,7 @@ from app.api.routes import chat as chat_route
 from app.api.routes import conversations as conversations_route
 from app.api.routes import memory as memory_route
 from app.api.routes import health as health_route
+from app.api.routes import tasks as tasks_route
 from app.api.routes import vision as vision_route
 from app.conversations.manager import ConversationManager
 from app.core.config import MODEL_CATALOG_PATH, get_settings
@@ -102,6 +103,9 @@ async def lifespan(app: FastAPI):
     from app.tools.browser_control import BrowserControlTool
     from app.tools.read_browser_screen import ReadBrowserScreenTool
     from app.tools.automation_workflow import AutomationWorkflowTool
+    from app.tools.skills import SkillManagerTool
+    from app.tools.doctor import DoctorTool
+    from app.tools.timers import TimerTool
 
     tool_registry.register(CalculatorTool)
     tool_registry.register(TimeTool)
@@ -110,6 +114,9 @@ async def lifespan(app: FastAPI):
     tool_registry.register(BrowserControlTool)
     tool_registry.register(ReadBrowserScreenTool)
     tool_registry.register(AutomationWorkflowTool)
+    tool_registry.register(SkillManagerTool)
+    tool_registry.register(DoctorTool)
+    tool_registry.register(TimerTool)
     tool_registry.register(OpenApplicationTool)
     tool_registry.register(ListWindowsTool)
     tool_registry.register(FocusWindowTool)
@@ -180,6 +187,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_route.router, prefix="/api/v1")
     app.include_router(memory_route.router, prefix="/api/v1")
     app.include_router(conversations_route.router, prefix="/api/v1")
+    app.include_router(tasks_route.router, prefix="/api/v1")
     app.include_router(vision_route.router, prefix="/api/v1")
 
     @app.get("/", tags=["meta"])
