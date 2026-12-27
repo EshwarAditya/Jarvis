@@ -134,3 +134,21 @@ def test_vision_api_blocks_sensitive_prompts(monkeypatch):
         data = resp.json()
         assert data["success"] is False
         assert "privacy" in data["error"].lower()
+
+
+def test_prompt_enhancer_auto_detects_work_types():
+    from app.agent.prompt_enhancer import enhance_user_prompt
+
+    e_msg = enhance_user_prompt("message furqaan on whatsapp saying hello")
+    assert e_msg.work_type == "messaging"
+    assert "[Auto-detected work type: messaging]" in e_msg.context_note
+
+    e_file = enhance_user_prompt("list files in my downloads folder")
+    assert e_file.work_type == "file_ops"
+
+    e_rpa = enhance_user_prompt("automate my morning routine")
+    assert e_rpa.work_type == "rpa_workflow"
+
+    e_gen = enhance_user_prompt("tell me a short joke")
+    assert e_gen.work_type == "general_qa"
+

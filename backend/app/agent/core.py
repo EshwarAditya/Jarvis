@@ -1554,8 +1554,10 @@ class AgentCore:
                 except Exception:
                     relevant = []
 
-                # 4️⃣ Build system prompt + memory context + short-term conversational context — bounded budget
-                context_parts: list[str] = [self._settings.system_prompt]
+                # 4️⃣ Build system prompt + auto-detected task guidance + memory context — bounded budget
+                from app.agent.prompt_enhancer import enhance_user_prompt
+                _enhanced = enhance_user_prompt(request.message)
+                context_parts: list[str] = [self._settings.system_prompt, _enhanced.context_note]
 
                 # Include short-term context snippet if recent reference exists
                 short_term_snippet = self._conversations.get_context_summary(conversation)
