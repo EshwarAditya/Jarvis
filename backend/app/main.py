@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI):
                 model=getattr(settings, "openrouter_vision_model", "google/gemini-2.0-flash-exp:free"),
                 base_url=settings.openrouter_base_url,
                 timeout=settings.request_timeout_seconds,
-                fallback_models=getattr(settings, "openrouter_fallback_model_list", None),
+                fallback_models=getattr(settings, "openrouter_fallback_list", None),
             )
             set_vision_provider(vision_provider)
             logger.info("Configured active vision provider: %s", vision_provider.name)

@@ -2,20 +2,25 @@
 
 A voice-first, privacy-conscious personal AI assistant built with **FastAPI (Python)** and **React + TypeScript (Vite)**, featuring universal desktop computer-use, screen vision, persistent semantic memory, task/mission tracking, and an offline client-side privacy firewall targeting **SIH26171** (*"On-device Visual Perception for Light-weight Browser Agents"*).
 
-> See **[FEATURES.md](FEATURES.md)** for the complete feature catalog, all 26 tools, natural-language commands, API reference, and known platform caveats.
+> See **[FEATURES.md](FEATURES.md)** for the earlier detailed feature catalog, natural-language commands, API reference, and platform notes.
 
 ## Highlights
 
 - **Dual-Mode Interface**:
-  - **Orb Mode**: Animated holographic energy orb visualizing assistant state (`idle`, `listening`, `thinking`, `speaking`, `error`), with hands-free **"Hey TITAN"** wake-word activation, voice **barge-in/interruption**, quick prompts, and live transcript.
+  - **Orb Mode**: Animated holographic energy orb visualizing assistant state (`idle`, `listening`, `thinking`, `speaking`, `error`), with hands-free wake-word activation (**"Hey/Hi/OK/Yo TITAN"** or **"JARVIS"**), voice **barge-in/interruption** (`4.0s` follow-up grace window), quick prompts, and live transcript.
   - **Chat Mode**: Clean Markdown chat view with headings, lists, links, fenced code blocks with one-click copy, auto-scroll, and backend health status.
 - **Voice Input & Output**: Always-ready Web Speech API recognition (Chrome/Edge recommended) plus browser `SpeechSynthesis` TTS that strips Markdown/code blocks before speaking (persisted header toggle + Stop button).
 - **Visual Lens (Camera)**: Toggleable webcam panel to capture a frame in-memory and analyze it via `POST /api/v1/vision/analyze`.
-- **26 Registered Tools**: Desktop app launch/status, window list/focus/graceful close (with self-protection), folder opening, mouse & keyboard control, volume/brightness/device discovery, web navigation/search/SSRF-safe page fetching, calculator, current time, on-demand screen capture, UI element localization, visual clicking, and post-action verification.
+- **38 Registered Tools**:
+  - **Desktop, Window & System**: App launching (incl. VS Code, Office, Spotify, Discord, WhatsApp, Telegram, Slack, Zoom, Teams, Notion, VLC, OBS, Steam, Brave, Opera + App Paths lookup), window list/focus/graceful close (with self-protection), `window_control` (minimize/maximize/restore/`show_desktop`), `desktop_status`, `volume_control` (CoreAudio + Win32 media-key fallback), `media_control` (play/pause/next/prev/stop), `brightness_control`, `device_discovery`, `system_info` (OS, CPU, battery %, screen size, active window), `clipboard` (read redacted / write).
+  - **Files & Folders**: `open_folder`, `list_files`, `open_file`, `read_text_file` (secret-redacted), `write_text_file` (asks confirmation on overwrite), `search_files`.
+  - **Browser & Chrome Screen Reader**: `browser_control` (Antigravity-style `new_tab`, `open_url`, `close_tab`, `reopen_tab`, `next_tab`, `prev_tab`, `switch_tab` 1–9, `list_tabs` with CDP + Win32 fallback, `focus_browser`), `read_browser_screen` (Gemini-style browser capture, question answering, and 2–3 actionable next-step suggestions), `open_url`, `search_web`, `fetch_web_page` (SSRF-safe).
+  - **UiPath-Style RPA Workflows**: `automation_workflow` (SQLite-backed `save`, `list`, `delete`, `run` with per-step retries, delays, `stop_on_error`, `dry_run`, and execution trace).
+  - **Input, Vision & Utilities**: Mouse & keyboard input (including full modifier hotkeys via `HOTKEY_KEYS_VK`), `take_screenshot` (true Win32 foreground window & real bounds), `analyze_screen`, `locate_element`, `click_element`, `verify_action`, `calculator`, `current_time`.
 - **Memory, Workflows & Missions**: SQLite-backed semantic memory (`memory.db`) with deduplication and secret blocking, bounded task history (`task_history.db`, max 100 records), saved workflow patterns, persistent multi-session missions, and ephemeral multi-turn `TaskState`.
-- **Safety & Confirmations**: Strict allowlists, rate-limited input, dynamic HIGH-risk action confirmation (120s expiring `yes`/`no` gate), sensitive-query blocking, and secret redaction across vision, memory, and logs.
+- **Safety & Confirmations**: Allowlists, rate-limited input, dynamic HIGH-risk action confirmation (120s expiring `yes`/`no` gate, incl. file overwrite), sensitive-query blocking, and secret redaction across vision, clipboard, file reads, memory, and logs.
 - **On-Device Privacy Firewall (SIH26171 Phase 1)**: Zero-network client-side module (`frontend/src/lib/privacy/`) for PII/secret detection, Luhn-checked payment card detection, anonymized token replacement, and HTML5 Canvas blackout redaction. See [docs/PRIVACY_ARCHITECTURE.md](docs/PRIVACY_ARCHITECTURE.md).
-- **Resilient AI Routing**: OpenRouter provider with ordered model fallback, retry handling, daily free-quota detection, and timeout bounds.
+- **Resilient Free-Model Routing**: OpenRouter provider with ordered fallback models for both chat and multimodal vision (`OPENROUTER_VISION_MODEL` + `OPENROUTER_FALLBACK_MODELS`), retry handling, daily free-quota detection, and timeout bounds.
 
 ## Architecture
 
@@ -32,7 +37,7 @@ AgentCore             ← intent resolution, confirmations, memory injection, bo
   ├── ConversationManager  ← in-memory sessions, ShortTermContext, TaskState
   ├── MemoryManager        ← SQLite semantic memory, workflows, missions + TaskHistoryManager
   ├── ConfirmationManager  ← 120s expiring HIGH-risk action gate
-  ├── ToolManager          ← schema validation, dynamic risk checks, 26 registered tools
+  ├── ToolManager          ← schema validation, dynamic risk checks, 38 registered tools
   ├── VisionManager        ← OpenRouter multimodal vision + 15s observation cache
   └── ModelRouter          ← provider & model precedence + fallback routing
         ▼
